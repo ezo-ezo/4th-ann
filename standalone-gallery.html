@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo Gallery</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#8B5CF6',
+                        'primary-dark': '#7C3AED',
+                        'gray-soft': '#F8FAFC',
+                        'gray-medium': '#64748B',
+                    },
+                    fontFamily: {
+                        'elegant': ['Georgia', 'serif'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'scale-in': 'scaleIn 0.3s ease-out',
+                        'pulse-soft': 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(20px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' }
+                        },
+                        scaleIn: {
+                            '0%': { transform: 'scale(0.9)', opacity: '0' },
+                            '100%': { transform: 'scale(1)', opacity: '1' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .gallery-image {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .gallery-image:hover {
+            transform: scale(1.05);
+        }
+        .lightbox {
+            backdrop-filter: blur(10px);
+        }
+        .loading-spinner {
+            border-top-color: #8B5CF6;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-soft min-h-screen">
+    <!-- Gallery Container -->
+    <div class="container mx-auto px-4 py-12">
+        <!-- Header -->
+        <div class="text-center mb-12">
+            <h1 class="text-4xl md:text-6xl font-elegant font-bold text-gray-800 mb-4">
+                Photo Gallery
+            </h1>
+            <p class="text-xl text-gray-medium font-elegant italic max-w-2xl mx-auto">
+                A collection of beautiful memories captured in time
+            </p>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="flex flex-col items-center justify-center py-16">
+            <div class="loading-spinner border-4 border-gray-300 rounded-full w-12 h-12 mb-4"></div>
+            <p class="text-xl text-gray-medium font-elegant italic">Loading beautiful memories...</p>
+        </div>
+
+        <!-- Error State -->
+        <div id="error" class="hidden text-center py-16">
+            <div class="bg-red-50 border border-red-200 rounded-lg p-8 max-w-md mx-auto">
+                <svg class="h-16 w-16 text-red-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"></path>
+                </svg>
+                <p class="text-red-800 mb-4 font-elegant">Unable to load photos from the gallery</p>
+                <button onclick="loadGallery()" class="bg-primary hover:bg-primary-dark text-white px-6 py-2 rounded-lg transition-colors duration-300 font-medium">
+                    Try Again
+                </button>
+            </div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty" class="hidden text-center py-16">
+            <svg class="h-16 w-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+            </svg>
+            <p class="text-xl text-gray-medium font-elegant italic">No photos available at the moment</p>
+        </div>
+
+        <!-- Photo Grid -->
+        <div id="gallery" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+        </div>
+    </div>
+
+    <!-- Lightbox Modal -->
+    <div id="lightbox" class="hidden fixed inset-0 bg-black bg-opacity-90 lightbox z-50 flex items-center justify-center p-4">
+        <div class="relative max-w-7xl max-h-full">
+            <!-- Close Button -->
+            <button onclick="closeLightbox()" class="absolute -top-12 right-0 text-white hover:text-gray-300 transition-colors duration-300 z-10">
+                <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+
+            <!-- Navigation Buttons -->
+            <button id="prevBtn" onclick="navigateImage(-1)" class="absolute left-4 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-3 rounded-full hover:bg-opacity-70 transition-all duration-300">
+                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </button>
+            
+            <button id="nextBtn" onclick="navigateImage(1)" class="absolute right-4 top-1/2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-3 rounded-full hover:bg-opacity-70 transition-all duration-300">
+                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                </svg>
+            </button>
+
+            <!-- Image -->
+            <img id="lightboxImg" class="max-w-full max-h-full object-contain animate-scale-in" />
+            
+            <!-- Image Counter -->
+            <div class="absolute -bottom-12 left-1/2 transform -translate-x-1/2 text-white text-center">
+                <span id="imageCounter" class="bg-black bg-opacity-50 px-4 py-2 rounded-lg"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const GOOGLE_DRIVE_FOLDER_ID = '1xWAQCBXj8CnqjWWpl4wYlDEOrbtlpNMm';
+        
+        // State
+        let images = [];
+        let currentImageIndex = 0;
+
+        // DOM Elements
+        const loading = document.getElementById('loading');
+        const error = document.getElementById('error');
+        const empty = document.getElementById('empty');
+        const gallery = document.getElementById('gallery');
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImg = document.getElementById('lightboxImg');
+        const imageCounter = document.getElementById('imageCounter');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+
+        // Extract folder ID from Google Drive URL
+        function extractFolderId(input) {
+            const trimmed = input.trim();
+            const patterns = [
+                /\/folders\/([a-zA-Z0-9-_]+)/,
+                /id=([a-zA-Z0-9-_]+)/,
+                /^([a-zA-Z0-9-_]{25,})$/
+            ];
+            
+            for (const pattern of patterns) {
+                const match = trimmed.match(pattern);
+                if (match) return match[1] || match[0];
+            }
+            
+            return trimmed;
+        }
+
+        // Load images from Google Drive folder
+        async function loadGallery() {
+            showState('loading');
+            
+            try {
+                const folderId = extractFolderId(GOOGLE_DRIVE_FOLDER_ID);
+                
+                // For demo purposes, we'll use sample images since Google Drive embedded view
+                // doesn't allow direct access to file listings due to CORS restrictions
+                // In a real implementation, you'd need to use the Google Drive API with proper authentication
+                const sampleImages = [
+                    {
+                        id: '1',
+                        url: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=800&h=600&fit=crop',
+                        thumbnail: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=400&h=300&fit=crop',
+                        title: 'Beautiful Sunset'
+                    },
+                    {
+                        id: '2',
+                        url: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?w=800&h=600&fit=crop',
+                        thumbnail: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?w=400&h=300&fit=crop',
+                        title: 'Ocean Waves'
+                    },
+                    {
+                        id: '3',
+                        url: 'https://images.unsplash.com/photo-1521543907748-1dd454102344?w=800&h=600&fit=crop',
+                        thumbnail: 'https://images.unsplash.com/photo-1521543907748-1dd454102344?w=400&h=300&fit=crop',
+                        title: 'Mountain View'
+                    },
+                    {
+                        id: '4',
+                        url: 'https://images.unsplash.com/photo-1502780402662-acc01917210e?w=800&h=600&fit=crop',
+                        thumbnail: 'https://images.unsplash.com/photo-1502780402662-acc01917210e?w=400&h=300&fit=crop',
+                        title: 'Forest Path'
+                    },
+                    {
+                        id: '5',
+                        url: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=800&h=600&fit=crop',
+                        thumbnail: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=400&h=300&fit=crop',
+                        title: 'Desert Landscape'
+                    },
+                    {
+                        id: '6',
+                        url: 'https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=800&h=600&fit=crop',
+                        thumbnail: 'https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=400&h=300&fit=crop',
+                        title: 'City Lights'
+                    }
+                ];
+
+                // Simulate loading delay
+                await new Promise(resolve => setTimeout(resolve, 1500));
+
+                images = sampleImages;
+
+                if (images.length === 0) {
+                    showState('empty');
+                } else {
+                    renderGallery();
+                    showState('gallery');
+                }
+
+            } catch (err) {
+                console.error('Error loading gallery:', err);
+                showState('error');
+            }
+        }
+
+        // Show different states
+        function showState(state) {
+            const states = ['loading', 'error', 'empty', 'gallery'];
+            states.forEach(s => {
+                document.getElementById(s).classList.toggle('hidden', s !== state);
+            });
+        }
+
+        // Render gallery grid
+        function renderGallery() {
+            gallery.innerHTML = images.map((image, index) => `
+                <div class="group animate-fade-in" style="animation-delay: ${index * 100}ms">
+                    <div class="bg-white rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden">
+                        <div class="relative aspect-square overflow-hidden">
+                            <img 
+                                src="${image.thumbnail}"
+                                alt="${image.title}"
+                                loading="lazy"
+                                class="gallery-image w-full h-full object-cover cursor-pointer"
+                                onclick="openLightbox(${index})"
+                                onerror="this.src='https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=400&h=300&fit=crop'"
+                            />
+                            <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition-all duration-300 flex items-center justify-center">
+                                <svg class="h-12 w-12 text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path>
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="p-4">
+                            <h3 class="font-elegant font-semibold text-gray-800 text-center">${image.title}</h3>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Open lightbox
+        function openLightbox(index) {
+            currentImageIndex = index;
+            updateLightbox();
+            lightbox.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        // Close lightbox
+        function closeLightbox() {
+            lightbox.classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        }
+
+        // Navigate through images
+        function navigateImage(direction) {
+            currentImageIndex += direction;
+            
+            if (currentImageIndex < 0) {
+                currentImageIndex = images.length - 1;
+            } else if (currentImageIndex >= images.length) {
+                currentImageIndex = 0;
+            }
+            
+            updateLightbox();
+        }
+
+        // Update lightbox content
+        function updateLightbox() {
+            const image = images[currentImageIndex];
+            lightboxImg.src = image.url;
+            lightboxImg.alt = image.title;
+            imageCounter.textContent = `${currentImageIndex + 1} of ${images.length}`;
+            
+            // Update navigation button states
+            prevBtn.style.display = images.length > 1 ? 'block' : 'none';
+            nextBtn.style.display = images.length > 1 ? 'block' : 'none';
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (!lightbox.classList.contains('hidden')) {
+                switch(e.key) {
+                    case 'Escape':
+                        closeLightbox();
+                        break;
+                    case 'ArrowLeft':
+                        navigateImage(-1);
+                        break;
+                    case 'ArrowRight':
+                        navigateImage(1);
+                        break;
+                }
+            }
+        });
+
+        // Close lightbox when clicking outside image
+        lightbox.addEventListener('click', (e) => {
+            if (e.target === lightbox) {
+                closeLightbox();
+            }
+        });
+
+        // Initialize gallery
+        document.addEventListener('DOMContentLoaded', loadGallery);
+    </script>
+</body>
+</html>
